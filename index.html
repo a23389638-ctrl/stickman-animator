@@ -1,0 +1,207 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stickman Animator</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#10121b;color:white;
+ font-family:Arial,sans-serif;padding:18px;
+}
+h1{text-align:center;color:#8b9cff}
+p{text-align:center;color:#aaa}
+.canvas-box{
+ background:#080a10;border:1px solid #34394b;
+ border-radius:16px;padding:10px;margin:20px auto;
+ max-width:650px;
+}
+canvas{width:100%;display:block;background:#111827;border-radius:10px}
+.controls{
+ display:flex;flex-wrap:wrap;gap:10px;
+ justify-content:center;margin:18px auto;max-width:650px;
+}
+button{
+ background:#5865f2;color:white;border:0;
+ border-radius:10px;padding:13px 18px;
+ font-size:15px;font-weight:bold;
+}
+button:active{opacity:.7}
+input{accent-color:#8795ff}
+.panel{
+ background:#202435;padding:16px;
+ border-radius:14px;margin:15px auto;max-width:650px;
+}
+label{display:block;margin:10px 0}
+</style>
+</head>
+<body>
+
+<h1>⚡ Stickman Animator</h1>
+<p>Create your own stickman animation!</p>
+
+<div class="canvas-box">
+<canvas id="scene" width="600" height="350"></canvas>
+</div>
+
+<div class="controls">
+<button id="play">▶ Play</button>
+<button id="reset">↻ Reset</button>
+<button id="record">● Record video</button>
+<button id="download">⬇ Download</button>
+</div>
+
+<div class="panel">
+<label>Animation speed:
+<input id="speed" type="range" min="1" max="10" value="5">
+<span id="speedValue">5</span>
+</label>
+<label>Character size:
+<input id="size" type="range" min="40" max="110" value="75">
+</label>
+<p id="status">Ready to animate!</p>
+</div>
+
+<script>
+const canvas=document.getElementById("scene");
+const ctx=canvas.getContext("2d");
+const playBtn=document.getElementById("play");
+const speed=document.getElementById("speed");
+const size=document.getElementById("size");
+const status=document.getElementById("status");
+
+let playing=false;
+let frame=0;
+let raf=null;
+let recorder=null;
+let chunks=[];
+
+function draw(){
+ ctx.clearRect(0,0,600,350);
+
+ // Background
+ let bg=ctx.createLinearGradient(0,0,0,350);
+ bg.addColorStop(0,"#17213a");
+ bg.addColorStop(1,"#10121b");
+ ctx.fillStyle=bg;
+ ctx.fillRect(0,0,600,350);
+
+ // Ground
+ ctx.strokeStyle="#59627a";
+ ctx.lineWidth=3;
+ ctx.beginPath();
+ ctx.moveTo(0,300);
+ ctx.lineTo(600,300);
+ ctx.stroke();
+
+ let x=300+Math.sin(frame*.035)*100;
+ let y=180+Math.abs(Math.sin(frame*.07))*10;
+ let s=Number(size.value);
+ let step=Math.sin(frame*.12)*s*.35;
+
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.strokeStyle="#ffffff";
+ ctx.fillStyle="#ffffff";
+ ctx.lineWidth=7;
+ ctx.lineCap="round";
+ ctx.lineJoin="round";
+
+ // Head
+ ctx.beginPath();
+ ctx.arc(0,-s*.9,s*.22,0,Math.PI*2);
+ ctx.stroke();
+
+ // Body
+ ctx.beginPath();
+ ctx.moveTo(0,-s*.65);
+ ctx.lineTo(0,0);
+ ctx.stroke();
+
+ // Arms
+ ctx.beginPath();
+ ctx.moveTo(0,-s*.5);
+ ctx.lineTo(-s*.4, -s*.2+step*.3);
+ ctx.moveTo(0,-s*.5);
+ ctx.lineTo(s*.4,-s*.2-step*.3);
+ ctx.stroke();
+
+ // Legs
+ ctx.beginPath();
+ ctx.moveTo(0,0);
+ ctx.lineTo(-s*.3+step, s*.65);
+ ctx.moveTo(0,0);
+ ctx.lineTo(s*.3-step, s*.65);
+ ctx.stroke();
+
+ ctx.restore();
+
+ ctx.fillStyle="#aab5d5";
+ ctx.font="16px Arial";
+ ctx.fillText("STICKMAN ANIMATOR",18,30);
+}
+
+function animate(){
+ if(!playing)return;
+ frame+=Number(speed.value)*.25;
+ draw();
+ raf=requestAnimationFrame(animate);
+}
+
+playBtn.onclick=()=>{
+ playing=!playing;
+ playBtn.textContent=playing?"Ⅱ Pause":"▶ Play";
+ status.textContent=playing?"Animation playing":"Animation paused";
+ if(playing)animate();
+ else cancelAnimationFrame(raf);
+};
+
+document.getElementById("reset").onclick=()=>{
+ playing=false;
+ cancelAnimationFrame(raf);
+ frame=0;
+ playBtn.textContent="▶ Play";
+ status.textContent="Animation reset";
+ draw();
+};
+
+speed.oninput=()=>{
+ document.getElementById("speedValue").textContent=speed.value;
+};
+
+document.getElementById("record").onclick=()=>{
+ if(recorder && recorder.state==="recording"){
+  recorder.stop();
+  status.textContent="Video recording finished!";
+  return;
+ }
+ chunks=[];
+ const stream=canvas.captureStream(30);
+ recorder=new MediaRecorder(stream);
+ recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ recorder.onstop=()=>{
+  const blob=new Blob(chunks,{type:"video/webm"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="stickman-animation.webm";
+  a.click();
+  URL.revokeObjectURL(url);
+ };
+ recorder.start();
+ status.textContent="Recording... Press Record video again to stop.";
+};
+
+document.getElementById("download").onclick=()=>{
+ const a=document.createElement("a");
+ a.download="stickman-frame.png";
+ a.href=canvas.toDataURL("image/png");
+ a.click();
+};
+
+draw();
+</script>
+</body>
+</html>
